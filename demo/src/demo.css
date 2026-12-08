@@ -20,12 +20,11 @@ body {
   font-size: 12px;
 }
 
-/* /DM: the component is the whole page, sized by the iframe around it. */
+/* /DM: the component is the whole page, sized by the iframe around it. If the
+   frame is shorter than the content, the page scrolls rather than clipping it. */
 html[data-embed='true'],
 html[data-embed='true'] body {
-  height: 100%;
   margin: 0;
   padding: 0;
   background: transparent;
-  overflow: hidden;
 }

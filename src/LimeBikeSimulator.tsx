@@ -132,7 +132,11 @@ export function LimeBikeSimulator({
   // Keep a picked route in the URL so the page can be shared.
   useEffect(() => {
     if (!canPick || !syncUrl || !pickedStart || !pickedEnd) return;
-    window.history.replaceState(null, '', rideHash(pickedStart, pickedEnd, seed));
+    try {
+      window.history.replaceState(null, '', rideHash(pickedStart, pickedEnd, seed));
+    } catch {
+      // A sandboxed iframe can refuse to touch its own URL; sharing is a nicety.
+    }
   }, [canPick, syncUrl, pickedStart, pickedEnd, seed]);
 
   useEffect(() => {

@@ -1,0 +1,5 @@
+# News sites often put embeds in a sandboxed iframe, which gives the page a "null"
+# origin. Vite loads the app as crossorigin module scripts, so without this header
+# the browser refuses them and /DM renders blank.
+/*
+  Access-Control-Allow-Origin: *

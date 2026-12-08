@@ -135,36 +135,34 @@
   }
 }
 
-/* ---- Compact layout: a fixed-height frame, map on top taking what is left --- */
+/* ---- Compact layout: fills the frame, map on top taking what is left -------- */
 .contents {
   display: contents;
 }
+/* At least the height asked for. The panel never shrinks: in a frame too short for
+   it the page grows and scrolls as one, rather than squeezing the panel into a
+   small scroll box (which is close to unusable on a phone). */
 .root[data-layout='compact'] {
   display: flex;
   flex-direction: column;
-  height: var(--lbs-height, 600px);
+  min-height: var(--lbs-height, 600px);
 }
 .root[data-layout='compact'] .layout {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   height: auto;
 }
 .root[data-layout='compact'] .mapWrap {
-  flex: 1 1 0;
+  flex: 1 0 160px;
   min-height: 160px;
   height: auto;
 }
-/* The panel keeps its natural height and only scrolls once the map is as small as it goes. */
 .root[data-layout='compact'] .panel {
-  flex: 0 1 auto;
-  min-height: 0;
+  flex: none;
   gap: 10px;
   padding: 12px;
-  overflow-y: auto;
-  /* Inside an iframe, let a scroll that reaches the end carry on into the article. */
-  overscroll-behavior: auto;
+  overflow: visible;
   border-left: 0;
   border-top: 1px solid var(--lbs-line);
 }

@@ -105,9 +105,11 @@ Version 1 props all still work. Two defaults changed: `perMinuteRate` (was `0.20
 <LimeBikeSimulator layout="compact" height="100vh" moreUrl="https://example.com/full" />
 ```
 
-The compact layout is built for an iframe whose height the host page sets. It fills `height`
-exactly: the panel keeps its natural height and the map takes what is left (never less than
-160 px). To keep the panel short it:
+The compact layout is built for an iframe whose height the host page sets. It fills at least
+`height`: the panel keeps its natural height and the map takes what is left (never less than
+160 px). In a frame too short for that, the page grows and scrolls as a whole rather than
+clipping the panel, and a swipe that reaches the end carries on into the article. To keep the
+panel short it:
 
 - shows the route as one line with a "New route" link once a route is chosen,
 - puts the verdict (what red lights cost you) in the fare meter instead of a separate receipt,
@@ -194,7 +196,12 @@ git push origin release v2.1.0
 
 `demo/` is a small Vite app that mounts the component full-page and deploys to Cloudflare Workers.
 `/DM` serves the compact layout for the Daily Mail's iframe, filling the frame and linking back
-to the full demo:
+to the full demo. It works inside a sandboxed iframe (`sandbox="allow-scripts"` is enough; add
+`allow-popups` for the link back): `demo/public/_headers` sends `Access-Control-Allow-Origin: *`,
+without which a sandbox's "null" origin blocks the app's scripts. For hosts that size iframes to
+their content, it posts its preferred height to the parent, both as AMP's
+`{ sentinel: 'amp', type: 'embed-size', height }` and as `{ type: 'lime-simulator:height', height }`;
+the height only grows, so the article does not jump as a ride starts and ends.
 
 ```html
 <iframe src="https://lime-bike-simulator-demo.tk.workers.dev/DM" width="100%" height="600"
