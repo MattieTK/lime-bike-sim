@@ -19,3 +19,13 @@ body {
   margin: 10px 2px 0;
   font-size: 12px;
 }
+
+/* /DM: the component is the whole page, sized by the iframe around it. */
+html[data-embed='true'],
+html[data-embed='true'] body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}

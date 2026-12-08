@@ -94,8 +94,33 @@ import 'lime-bike-simulator/style.css';
 | `seed` | `number` | random | Fixes the first ride, so it plays out the same way every time |
 | `syncUrl` | `boolean` | `true` | Keep a picked route in the page URL (`#ride=…`) so it can be shared |
 | `tileUrl`, `tileAttribution` | `string` | OpenStreetMap | Use a different basemap |
+| `layout` | `'standard' \| 'compact'` | `'standard'` | `compact` fits a fixed-height frame such as a news site's iframe (see below) |
+| `moreUrl` | `string` | - | Compact layout only: link to the full simulator, shown once a ride finishes |
 
 Version 1 props all still work. Two defaults changed: `perMinuteRate` (was `0.20`) and `simulationSpeed` (was `10`).
+
+### Compact layout, for fixed-height embeds
+
+```tsx
+<LimeBikeSimulator layout="compact" height="100vh" moreUrl="https://example.com/full" />
+```
+
+The compact layout is built for an iframe whose height the host page sets. It fills `height`
+exactly: the panel keeps its natural height and the map takes what is left (never less than
+160 px). To keep the panel short it:
+
+- shows the route as one line with a "New route" link once a route is chosen,
+- puts the verdict (what red lights cost you) in the fare meter instead of a separate receipt,
+- shows the other hire bikes' fares one at a time, with arrows, swipe and arrow keys,
+- leaves out the stop-by-stop list, the yearly estimate, the forecast chart and the share buttons,
+- offers the Assumptions panel before the ride starts, and gives the room back to the map while it plays,
+- uses one speed button that cycles 10×, 30× and 100×.
+
+The map does not capture page scrolling: the mouse wheel scrolls the page (zoom with the
+buttons), and on touch screens one finger scrolls the page while two pan and zoom.
+
+Every state fits without scrolling in a frame 600 px tall, from 320 px wide up to the desktop
+layout; from 560 px wide the panel goes two-up and 520 px of height is enough.
 
 ### Precomputed routes
 
@@ -167,7 +192,14 @@ git push origin release v2.1.0
 
 ### Demo site
 
-`demo/` is a small Vite app that mounts the component full-page and deploys to Cloudflare Workers:
+`demo/` is a small Vite app that mounts the component full-page and deploys to Cloudflare Workers.
+`/DM` serves the compact layout for the Daily Mail's iframe, filling the frame and linking back
+to the full demo:
+
+```html
+<iframe src="https://lime-bike-simulator-demo.tk.workers.dev/DM" width="100%" height="600"
+  style="border:0" title="What do red lights cost you? Lime bike simulator"></iframe>
+```
 
 ```bash
 cd demo

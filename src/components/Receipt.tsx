@@ -190,6 +190,31 @@ function Yearly({ forecast }: { forecast: Forecast }) {
   );
 }
 
+export interface FareRow {
+  id: string;
+  name: string;
+  basis: string;
+  fare: number;
+  /** How much of the fare is down to red lights. */
+  lights: number;
+}
+
+/** The same ride priced by the other hire bikes, leaving out the plan being paid with. */
+export function otherFares({
+  plan,
+  ctx,
+  ride,
+  rates,
+  pricePlan,
+}: Pick<Props, 'plan' | 'ctx' | 'ride' | 'rates' | 'pricePlan'>): FareRow[] {
+  return alternatives(rates)
+    .filter((alt) => !(pricePlan === 'pass' && alt.id === 'lime-pass') && !(pricePlan === 'prime' && alt.id === 'lime-prime'))
+    .map((alt) => {
+      const fare = alt.fare(ride.duration, plan.distance);
+      return { id: alt.id, name: alt.name, basis: alt.basis, fare, lights: fare - alt.fare(ctx.freeFlow.duration, plan.distance) };
+    });
+}
+
 function Alternatives({
   plan,
   ctx,
@@ -199,12 +224,7 @@ function Alternatives({
   extra,
   pricePlan,
 }: Omit<Props, 'forecast'> & { total: number; extra: number }) {
-  const rows = alternatives(rates)
-    .filter((alt) => !(pricePlan === 'pass' && alt.id === 'lime-pass') && !(pricePlan === 'prime' && alt.id === 'lime-prime'))
-    .map((alt) => {
-      const fare = alt.fare(ride.duration, plan.distance);
-      return { ...alt, fare, lights: fare - alt.fare(ctx.freeFlow.duration, plan.distance) };
-    });
+  const rows = otherFares({ plan, ctx, ride, rates, pricePlan });
   return (
     <div data-component="alternatives">
       <h4 className={styles.subTitle}>The same trip, priced differently</h4>

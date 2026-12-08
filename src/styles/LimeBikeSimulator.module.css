@@ -135,6 +135,135 @@
   }
 }
 
+/* ---- Compact layout: a fixed-height frame, map on top taking what is left --- */
+.contents {
+  display: contents;
+}
+.root[data-layout='compact'] {
+  display: flex;
+  flex-direction: column;
+  height: var(--lbs-height, 600px);
+}
+.root[data-layout='compact'] .layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.root[data-layout='compact'] .mapWrap {
+  flex: 1 1 0;
+  min-height: 160px;
+  height: auto;
+}
+/* The panel keeps its natural height and only scrolls once the map is as small as it goes. */
+.root[data-layout='compact'] .panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  /* Inside an iframe, let a scroll that reaches the end carry on into the article. */
+  overscroll-behavior: auto;
+  border-left: 0;
+  border-top: 1px solid var(--lbs-line);
+}
+.root[data-layout='compact'] .intro h2 {
+  font-size: 17px;
+  margin-bottom: 2px;
+}
+.root[data-layout='compact'] .intro p,
+.root[data-layout='compact'] .hint {
+  font-size: 13px;
+}
+.root[data-layout='compact'] .meter {
+  gap: 10px;
+  padding: 12px;
+}
+.root[data-layout='compact'] .meterFare {
+  font-size: 32px;
+}
+.root[data-layout='compact'] .assumptions summary {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 9px 0;
+}
+.root[data-layout='compact'][data-fullscreen='true'] {
+  height: 100vh;
+}
+.compactPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.compactSide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.compactNote {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--lbs-surface);
+  color: var(--lbs-muted);
+  font-size: 13px;
+}
+.compactNote strong {
+  color: var(--lbs-text);
+}
+/* One row of controls, even in a phone-width frame. */
+.root[data-layout='compact'] .controls {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.root[data-layout='compact'] .primaryButton {
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.root[data-layout='compact'] .ghostButton {
+  height: 36px;
+  padding: 0 10px;
+}
+.speedCycle {
+  margin-left: auto;
+  min-width: 52px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lbs-muted) 16%, transparent);
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+.routeTitleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.routeTitleRow h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linkButton {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lbs-accent) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---- Map ------------------------------------------------------------------- */
 .map {
   position: absolute;
@@ -967,6 +1096,95 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ---- Compact result: fares one at a time ------------------------------------ */
+.compactResult {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.fares {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  touch-action: pan-y;
+}
+.faresHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lbs-muted);
+}
+.faresHead span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.faresBody {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.faresArrow {
+  flex: none;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--lbs-line);
+  border-radius: 10px;
+  background: var(--lbs-bg);
+  color: var(--lbs-text);
+}
+.faresArrow:hover {
+  border-color: var(--lbs-muted);
+}
+.fare {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--lbs-surface);
+}
+.fare[data-current='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--lbs-accent);
+}
+.fareTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.fareTop strong {
+  flex: none;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.fare small {
+  color: var(--lbs-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.fare small[data-lights='true'] {
+  color: var(--lbs-red);
+  font-weight: 600;
+}
+.faresNote {
+  color: var(--lbs-muted);
+  font-size: 11.5px;
+}
+.faresNote a {
+  color: var(--lbs-accent);
+  font-weight: 600;
+  text-underline-offset: 2px;
+  white-space: nowrap;
 }
 
 /* ---- Assumptions ----------------------------------------------------------- */

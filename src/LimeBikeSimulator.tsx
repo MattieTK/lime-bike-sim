@@ -15,10 +15,13 @@ import { ForecastCard } from './components/ForecastCard';
 import { Receipt } from './components/Receipt';
 import { Assumptions } from './components/Assumptions';
 import { ShareRow } from './components/ShareRow';
+import { CompactForecast, CompactResult } from './components/Compact';
 import { clock, distance as formatDistance, duration, plural } from './format';
 import styles from './styles/LimeBikeSimulator.module.css';
 
 const SPEEDS = [1, 10, 30, 100];
+// Real time is too slow for a reader skimming an article.
+const COMPACT_SPEEDS = [10, 30, 100];
 
 /** Reads "#ride=lat,lng;lat,lng;seed" so a shared link reopens the same ride. */
 function readHash(): { start: Location; end: Location; seed?: number } | null {
@@ -32,6 +35,12 @@ function readHash(): { start: Location; end: Location; seed?: number } | null {
     end: { lat: c, lng: d },
     seed: match[5] ? Number(match[5]) : undefined,
   };
+}
+
+/** "#ride=lat,lng;lat,lng;seed", the form readHash() understands. */
+function rideHash(start: Location, end: Location, seed: number): string {
+  const f = (n: number) => n.toFixed(5);
+  return `#ride=${f(start.lat)},${f(start.lng)};${f(end.lat)},${f(end.lng)};${seed}`;
 }
 
 function useDark(theme: 'auto' | 'light' | 'dark'): boolean {
@@ -65,7 +74,10 @@ export function LimeBikeSimulator({
   syncUrl = true,
   tileUrl,
   tileAttribution,
+  layout = 'standard',
+  moreUrl,
 }: LimeBikeSimulatorProps) {
+  const compact = layout === 'compact';
   const canPick = allowLocationPicker && !precomputedRoute && !(startLocation && endLocation);
   const shared = useMemo(() => (canPick && syncUrl ? readHash() : null), [canPick, syncUrl]);
 
@@ -120,9 +132,7 @@ export function LimeBikeSimulator({
   // Keep a picked route in the URL so the page can be shared.
   useEffect(() => {
     if (!canPick || !syncUrl || !pickedStart || !pickedEnd) return;
-    const f = (n: number) => n.toFixed(5);
-    const hash = `#ride=${f(pickedStart.lat)},${f(pickedStart.lng)};${f(pickedEnd.lat)},${f(pickedEnd.lng)};${seed}`;
-    window.history.replaceState(null, '', hash);
+    window.history.replaceState(null, '', rideHash(pickedStart, pickedEnd, seed));
   }, [canPick, syncUrl, pickedStart, pickedEnd, seed]);
 
   useEffect(() => {
@@ -179,10 +189,10 @@ export function LimeBikeSimulator({
     };
   }, [plan, ctx, ride, time, pricePlan, rates]);
 
-  const speeds = useMemo(
-    () => (SPEEDS.includes(simulationSpeed) ? SPEEDS : [...SPEEDS, simulationSpeed].sort((a, b) => a - b)),
-    [simulationSpeed]
-  );
+  const speeds = useMemo(() => {
+    const base = compact ? COMPACT_SPEEDS : SPEEDS;
+    return base.includes(simulationSpeed) ? base : [...base, simulationSpeed].sort((a, b) => a - b);
+  }, [compact, simulationSpeed]);
 
   const junctions = plan?.signals.filter((s) => s.kind === 'junction').length ?? 0;
   const crossings = (plan?.signals.length ?? 0) - junctions;
@@ -209,6 +219,25 @@ export function LimeBikeSimulator({
         }. Lime charges by the minute, so the meter keeps running at every red.`
       : '';
 
+  // The full simulator, reopened on the same ride when the route was picked here.
+  const fullVersionUrl =
+    moreUrl && canPick && pickedStart && pickedEnd ? `${moreUrl}${rideHash(pickedStart, pickedEnd, seed)}` : moreUrl;
+  // Compact layout folds the search boxes away once a route is chosen.
+  const showPicker = canPick && (!compact || !start || !end);
+
+  const assumptions = plan && (
+    <Assumptions
+      pace={pace}
+      traffic={traffic}
+      pricePlan={pricePlan}
+      rates={rates}
+      plan={plan}
+      onPace={setPace}
+      onTraffic={setTraffic}
+      onPricePlan={setPricePlan}
+    />
+  );
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void root.current?.requestFullscreen?.();
@@ -222,6 +251,7 @@ export function LimeBikeSimulator({
       data-theme={dark ? 'dark' : 'light'}
       data-status={plan ? status : loading ? 'loading' : 'idle'}
       data-fullscreen={fullscreen}
+      data-layout={layout}
       style={{
         width: typeof width === 'number' ? `${width}px` : width,
         ['--lbs-height' as string]: typeof height === 'number' ? `${height}px` : height,
@@ -243,6 +273,7 @@ export function LimeBikeSimulator({
             onFollowChange={setFollowing}
             tileUrl={tileUrl}
             tileAttribution={tileAttribution}
+            embedded={compact}
           />
           <div className={styles.mapButtons}>
             {status === 'playing' && !following && (
@@ -278,14 +309,18 @@ export function LimeBikeSimulator({
           {!plan && (
             <header className={styles.intro}>
               <h2>What do red lights cost you?</h2>
-              <p>
-                Lime charges by the minute, so the meter keeps running while you wait at a red.
-                Pick a ride across London and see how much of the fare goes on standing still.
-              </p>
+              {compact ? (
+                <p>Lime charges by the minute, even while you wait at a red. Pick a ride and see what that costs.</p>
+              ) : (
+                <p>
+                  Lime charges by the minute, so the meter keeps running while you wait at a red.
+                  Pick a ride across London and see how much of the fare goes on standing still.
+                </p>
+              )}
             </header>
           )}
 
-          {canPick && (
+          {showPicker && (
             <PlacePicker
               start={pickedStart}
               end={pickedEnd}
@@ -322,14 +357,34 @@ export function LimeBikeSimulator({
           {plan && ride && ctx && now && forecast && (
             <>
               <header className={styles.routeHead}>
-                {!canPick && routeTitle && <h2>{routeTitle}</h2>}
+                {compact && canPick && !showPicker ? (
+                  <div className={styles.routeTitleRow}>
+                    <h2>{routeTitle}</h2>
+                    <button
+                      type="button"
+                      className={styles.linkButton}
+                      data-action="change-route"
+                      onClick={() => {
+                        setPickedStart(null);
+                        setPickedEnd(null);
+                        setPicking('start');
+                      }}
+                    >
+                      New route
+                    </button>
+                  </div>
+                ) : (
+                  !canPick && routeTitle && <h2>{routeTitle}</h2>
+                )}
                 <p>
                   {formatDistance(plan.distance)} ·{' '}
                   {plan.signals.length === 0
                     ? 'no traffic lights'
-                    : `${plural(junctions, 'signalled junction')}${
-                        crossings ? `, ${plural(crossings, 'crossing')}` : ''
-                      }`}{' '}
+                    : compact
+                      ? plural(plan.signals.length, 'set of lights', 'sets of lights')
+                      : `${plural(junctions, 'signalled junction')}${
+                          crossings ? `, ${plural(crossings, 'crossing')}` : ''
+                        }`}{' '}
                   · about {Math.round(forecast.meanDuration / 60)} min
                 </p>
               </header>
@@ -347,31 +402,47 @@ export function LimeBikeSimulator({
                 </div>
               )}
 
+              <div className={compact ? styles.compactPair : styles.contents}>
               <section className={styles.meter} data-waiting={now.stop ? 'true' : 'false'} data-component="meter">
                 <div className={styles.meterTop}>
                   <div>
                     <div className={styles.meterLabel}>
-                      {status === 'finished' ? 'Final fare' : 'Fare so far'}
+                      {status !== 'finished' ? 'Fare so far' : compact ? `Final fare · ${clock(ride.duration)} ride` : 'Final fare'}
                     </div>
                     <div className={styles.meterFare} data-testid="fare">
                       {formatPounds(now.fare)}
                     </div>
                   </div>
-                  <div className={styles.meterLost}>
-                    <div className={styles.meterLabel}>Lost to red lights</div>
-                    <div className={styles.meterLostValue} data-testid="lost">
-                      {clock(now.lost)}
+                  {compact && status === 'finished' ? (
+                    // The compact layout has no receipt, so the meter carries the verdict.
+                    <div className={styles.meterLost}>
+                      <div className={styles.meterLabel}>Red lights cost you</div>
+                      <div className={styles.meterLostValue} data-testid="lights-cost">
+                        {formatMoney(Math.max(0, extra))}
+                      </div>
+                      <div className={styles.meterSub}>
+                        {clock(now.lost)} lost · {plural(now.stopsSoFar, 'stop')}
+                      </div>
                     </div>
-                    <div className={styles.meterSub}>{plural(now.stopsSoFar, 'stop')}</div>
+                  ) : (
+                    <div className={styles.meterLost}>
+                      <div className={styles.meterLabel}>Lost to red lights</div>
+                      <div className={styles.meterLostValue} data-testid="lost">
+                        {clock(now.lost)}
+                      </div>
+                      <div className={styles.meterSub}>{plural(now.stopsSoFar, 'stop')}</div>
+                    </div>
+                  )}
+                </div>
+                {!(compact && status === 'finished') && (
+                  <div className={styles.meterStatus} role="status">
+                    <span className={styles.statusDot} data-state={now.stop ? 'red' : status} />
+                    <span>{statusText}</span>
+                    <span className={styles.meterClock}>
+                      {clock(time)} · {formatDistance(now.distance)}
+                    </span>
                   </div>
-                </div>
-                <div className={styles.meterStatus} role="status">
-                  <span className={styles.statusDot} data-state={now.stop ? 'red' : status} />
-                  <span>{statusText}</span>
-                  <span className={styles.meterClock}>
-                    {clock(time)} · {formatDistance(now.distance)}
-                  </span>
-                </div>
+                )}
                 <RouteStrip
                   plan={plan}
                   ride={ride}
@@ -411,7 +482,7 @@ export function LimeBikeSimulator({
                         data-action="replay"
                         onClick={playback.play}
                       >
-                        Watch replay
+                        {compact ? 'Replay' : 'Watch replay'}
                       </button>
                     ) : (
                       <button
@@ -420,30 +491,68 @@ export function LimeBikeSimulator({
                         data-action="skip"
                         onClick={playback.finish}
                       >
-                        Skip to end
+                        {compact ? 'Skip' : 'Skip to end'}
                       </button>
                     )}
-                    <div className={styles.speeds} role="radiogroup" aria-label="Playback speed">
-                      {speeds.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          role="radio"
-                          aria-checked={s === speed}
-                          title={s === 1 ? 'Real time' : `${s} times faster than real time`}
-                          data-action="speed-change"
-                          data-speed={s}
-                          onClick={() => setSpeed(s)}
-                        >
-                          {s}×
-                        </button>
-                      ))}
-                    </div>
+                    {compact ? (
+                      // One button that steps through the speeds, so the controls fit a phone.
+                      <button
+                        type="button"
+                        className={styles.speedCycle}
+                        aria-label={`Playback speed ${speed}×. Change speed`}
+                        title="Change playback speed"
+                        data-action="speed-change"
+                        data-speed={speed}
+                        onClick={() => setSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length])}
+                      >
+                        {speed}×
+                      </button>
+                    ) : (
+                      <div className={styles.speeds} role="radiogroup" aria-label="Playback speed">
+                        {speeds.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            role="radio"
+                            aria-checked={s === speed}
+                            title={s === 1 ? 'Real time' : `${s} times faster than real time`}
+                            data-action="speed-change"
+                            data-speed={s}
+                            onClick={() => setSpeed(s)}
+                          >
+                            {s}×
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
 
-              {status === 'finished' && (
+              {/* While the ride plays, the compact layout gives the room back to the map.
+                  Settings are offered before the ride, when they matter. */}
+              {compact && (status === 'ready' || status === 'finished') && (
+                <div className={styles.compactSide}>
+                  {status === 'finished' ? (
+                    <CompactResult
+                      plan={plan}
+                      ctx={ctx}
+                      ride={ride}
+                      pricePlan={pricePlan}
+                      rates={rates}
+                      moreUrl={fullVersionUrl}
+                    />
+                  ) : (
+                    <>
+                      <CompactForecast forecast={forecast} signalCount={plan.signals.length} />
+                      {assumptions}
+                    </>
+                  )}
+                </div>
+              )}
+              </div>
+
+              {!compact && status === 'finished' && (
                 <Receipt
                   plan={plan}
                   ctx={ctx}
@@ -454,24 +563,17 @@ export function LimeBikeSimulator({
                 />
               )}
 
-              <ForecastCard
-                forecast={forecast}
-                yourDelay={status === 'finished' ? ride.delay : null}
-                signalCount={plan.signals.length}
-              />
+              {!compact && (
+                <ForecastCard
+                  forecast={forecast}
+                  yourDelay={status === 'finished' ? ride.delay : null}
+                  signalCount={plan.signals.length}
+                />
+              )}
 
-              {status === 'finished' && !precomputedRoute && <ShareRow text={shareText} />}
+              {!compact && status === 'finished' && !precomputedRoute && <ShareRow text={shareText} />}
 
-              <Assumptions
-                pace={pace}
-                traffic={traffic}
-                pricePlan={pricePlan}
-                rates={rates}
-                plan={plan}
-                onPace={setPace}
-                onTraffic={setTraffic}
-                onPricePlan={setPricePlan}
-              />
+              {!compact && assumptions}
             </>
           )}
         </div>

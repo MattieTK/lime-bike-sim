@@ -105,6 +105,15 @@ export interface LimeBikeSimulatorProps {
   /** Raster tile URL template, to use a different basemap. */
   tileUrl?: string;
   tileAttribution?: string;
+
+  /**
+   * 'compact' fits the simulator into a fixed-height frame such as a news site's
+   * iframe: the map takes whatever height is left, the panel shows headline numbers
+   * only, and the map does not capture page scrolling. Default 'standard'.
+   */
+  layout?: 'standard' | 'compact';
+  /** Compact layout only: link to the full simulator, offered once a ride finishes. */
+  moreUrl?: string;
 }
 
 export type SimulationStatus = 'idle' | 'loading' | 'ready' | 'playing' | 'paused' | 'finished';

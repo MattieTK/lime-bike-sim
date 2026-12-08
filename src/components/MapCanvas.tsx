@@ -30,6 +30,11 @@ interface Props {
   onFollowChange?: (following: boolean) => void;
   tileUrl?: string;
   tileAttribution?: string;
+  /**
+   * Inside another page: the scroll wheel scrolls the page rather than zooming,
+   * and on touch screens one finger scrolls the page while two pan and zoom.
+   */
+  embedded?: boolean;
 }
 
 const LONDON: L.LatLngExpression = [51.5074, -0.1278];
@@ -65,6 +70,7 @@ export const MapCanvas = forwardRef<MapHandle, Props>(function MapCanvas(
     onFollowChange,
     tileUrl,
     tileAttribution,
+    embedded = false,
   },
   ref
 ) {
@@ -168,7 +174,9 @@ export const MapCanvas = forwardRef<MapHandle, Props>(function MapCanvas(
       center: LONDON,
       zoom: 13,
       zoomControl: false,
-      scrollWheelZoom: true,
+      scrollWheelZoom: !embedded,
+      // A touch screen (including iPads that report a desktop browser) pans with two fingers.
+      dragging: !(embedded && window.matchMedia?.('(pointer: coarse)').matches),
     });
     L.control.zoom({ position: 'topleft' }).addTo(m);
     m.attributionControl.setPrefix(false);
